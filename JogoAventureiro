@@ -1,0 +1,204 @@
+.data
+
+.align 0
+str_entrada: .asciz "BEM VINDO AVENTUREIRO!\n\n"
+str_menu: .asciz "1 - Adicionar Item\n2 - Remover Item\n3 - Listar Item\n4 - Buscar Item\n5 - Sair\n\nO que deseja fazer: "
+str_error: .asciz "\nOPÇÂO INVÁLIDA\n"
+str_add_instruction: .asciz "\nDigite o ID do item a ser adicionado: "
+str_search_instruction: .asciz "\nDigite o ID do item que deseja buscar: "
+str_next_line: .asciz "\n" 
+str_search_fail: .asciz "\nItem não encontrado\n"
+str_search_sucess: .asciz "\nItem encontrado\n"
+
+.text
+.align 2
+.globl main
+
+main:	
+	#O REGISTRADOR S0 SERÁ UTILIZADO EXCLUSIVAMENTE PARA SALVAR O TAMANHO DA LISTA
+	#O REGISTRADOR S1 SERÁ UTILIZADA EXCLUSIVAMENTE PARA SALVAR O ENDEREÇO DO PRIMEIRO ELEMENTO DA LISTA
+	
+	#Incializa s0 como zero
+	li s0, 0
+	
+	#Inicializa s1 como menos um (indicador de fim da lista)
+	li s1, -1
+	
+	#Printa mensagem de boas vindas
+	li a7, 4
+	la a0, str_entrada
+	ecall
+	
+	call Menu
+	
+	#Encerra o programa
+	addi a7, zero, 10
+	ecall
+
+Menu: 
+	#Printar o menu
+	addi a7, zero, 4
+	la a0, str_menu
+	ecall
+	
+	#Resgatar opção do usuário
+	addi a7, zero, 5
+	ecall
+		
+	#Switch case em relação ao s0
+	li t1, 1
+	li t2, 2
+	li t3, 3
+	li t4, 4	
+	li t5, 5
+	
+	#Verificar se opção é válida
+	bgt a0, t5, Return_Menu_Error
+	blt a0, t1, Return_Menu_Error
+	
+	#Verificar qual opção foi escolhida
+	beq a0, t1, Add_Item
+	beq a0, t2, Remove_Item
+	beq a0, t3, Print_Inventory
+	beq a0, t4, Search_Item
+	beq a0, t5, Leave_Menu
+	
+Return_Menu_Error: 
+	
+	#Printar Mensagem de erro
+	li a7, 4
+	la a0, str_error
+	ecall
+	
+	#Voltar ao menu
+	j Menu
+
+Add_Item: 
+	
+	#O REGISTRADOR S0 SERÁ UTILIZADO EXCLUSIVAMENTE PARA SALVAR O TAMANHO DA LISTA
+	#O REGISTRADOR S1 SERÁ UTILIZADA EXCLUSIVAMENTE PARA SALVAR O ENDEREÇO DO PRIMEIRO ELEMENTO DA LISTA
+	
+	#Alocar 8 bytes na memória Heap
+	li a7, 9
+	li a0, 8
+	ecall
+	
+	#Setar o novo elemento como primeiro
+	sw s1, 4(a0) #Salva como próximo elemento o antigo primeiro
+	add s1, zero, a0 #Salva como primeiro o novo primeiro
+	
+	#Printar string
+	li a7, 4
+	la a0, str_add_instruction
+	ecall
+	
+	#Receber o ID que o usuário deseja
+	li a7, 5
+	ecall
+	
+	#Salvar a ID
+	sw a0, 0(s1)
+	
+	#Aumentar o número de elementos da lista
+	addi s0, s0, 1
+	
+	#Voltar ao menu
+	j Menu
+	
+Remove_Item:
+	
+	#zera o ID na primeira posição
+	sw zero, 0(s1) 
+	
+	#Guarda o endereço do próximo elemento e seta ele como o novo primeiro elemento
+	lw t0, 4(s1)
+	add s1, zero, t0
+	
+	#Zera o endereço alocado no antigo primeiro elemento
+	sw zero, 4(t0)
+	
+	#Diminui o tamanho da lista
+	addi s0, s0, -1
+	
+	j Menu
+	
+Print_Inventory: 
+	
+	#Inicializa um contador como 0
+	li t0, 0
+	
+	#Inicializa uma referência para endereço do elemento da lista como o primeiro elemento da lista
+	add t1, s1, zero
+	
+	print_loop:
+		#Caso o número do elemento for igual ao tamanho da lista volta ao menu (termina o print)
+		beq t0, s0, Menu
+		
+		#Puxa o ID do elemento e o printa
+		lw a0, 0(t1)
+		li a7, 1
+		ecall
+		
+		#Printa um "\n"
+		li a7, 4
+		la a0, str_next_line
+		ecall
+		
+		#Passa para o próximo elemento e incrementa o contador de elementos já printados
+		lw t1, 4(t1)
+		addi t0, t0, 1
+		
+		#Volta ao loop
+		j print_loop
+
+Search_Item: 
+	
+	#Printar string
+	li a7, 4
+	la a0, str_search_instruction
+	ecall
+	
+	#Receber o ID que o usuário deseja buscar
+	li a7, 5
+	ecall
+	
+	#Inicializa um contador como 0
+	li t0, 0
+	
+	#Inicializa uma referência para endereço do elemento da lista como o primeiro elemento da lista
+	add t1, zero, s1
+	
+	#Caso o loop percorra todos os itens da lista sai do loop com a busca não sucedida
+	Search_loop: beq t0, s0, Search_Fail
+		
+		#Puxa o ID do elemento atual da lista, caso seja igual ao do usuario, a busca é bem sucedida
+		lw t2, 0(t1)
+		beq t2, a0, Search_Sucess
+		
+		#Registra que percorreu um elemento e passa para o próximo elemento da lista
+		addi t0, t0, 1
+		lw t1, 4(t1)
+		
+		j Search_loop
+	
+Search_Sucess:
+	#Printar Mensagem de busca bem sucedida
+	li a7, 4
+	la a0, str_search_sucess
+	ecall
+	
+	#Voltar ao menu
+	j Menu
+	
+Search_Fail:
+	#Printar Mensagem de busca bem sucedida
+	li a7, 4
+	la a0, str_search_fail
+	ecall
+	
+	#Voltar ao menu
+	j Menu
+
+Leave_Menu: 
+	#Volta ao main
+	ret
